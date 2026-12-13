@@ -26,16 +26,15 @@ def convert_adept(s,name,parts,energize_first=False):
     if ra==rb: raise ValueError('Adept Conversion requires two different reagent types')
     if na<1 or nb<1: raise ValueError('sell at least 1 of each type')
     if p['tok'].count(ra)<na or p['tok'].count(rb)<nb: raise ValueError(f'{name} lacks tokens for this sale')
-    if energize_first:
-        if not _hc(p,'Energize'): raise ValueError('Energize is not cast')
-        T[ra]=min(12,T[ra]+3)
+    if energize_first and not _hc(p,'Energize'): raise ValueError('Energize is not cast')
     out_parts=[]
     total=0
     for i,(r,n) in enumerate(((ra,na),(rb,nb))):
-        val=T[r]
-        gain=val*n
+        tb = T[r]
+        val = min(12, tb + 3) if energize_first and i == 0 else tb
+        gain = val * n
         for _ in range(n): p['tok'].remove(r)
-        p['mana']+=gain; T[r]=max(1,val-n)
+        p['mana'] += gain; T[r] = max(1, tb - n)
         pr={'reagent':r,'n':n,'value':val,'gain':gain,'track_after':T[r]}
         if energize_first and i==0: pr['energized']=True
         out_parts.append(pr); total+=gain
@@ -67,9 +66,14 @@ def audit(s):
     for e in s['meta'].get('log',[]):
         if e.get('act')!='convert': continue
         if e.get('parts'):
-            for pr in e['parts']:
-                if pr.get('track_after')!=max(1,pr['value']-pr['n']): bad.append(e); break
-        elif e.get('track_after')!=max(1,e['value']-e['n']): bad.append(e)
+            for i, pr in enumerate(e['parts']):
+                if pr.get('energized') or (e.get('energized_first') and i == 0):
+                    if pr.get('gain') != pr['value'] * pr['n']: bad.append(e); break
+                    continue
+                if pr.get('track_after') != max(1, pr['value'] - pr['n']): bad.append(e); break
+        elif e.get('energized'):
+            if e.get('gain') != e['value'] * e['n']: bad.append(e)
+        elif e.get('track_after') != max(1, e['value'] - e['n']): bad.append(e)
     return bad
 if __name__=='__main__':
     f,cmd,name=sys.argv[1],sys.argv[2],sys.argv[3];s=json.load(open(f))
@@ -189,10 +193,9 @@ def audit_tracks(s):
             for n in (e.get('inc') if e.get('inc') is not None else [norm(x) for x in R[e['card']]['increase_icons_in_print_order']]): up(norm(n))
         elif e.get('act')=='convert':
             prs=e.get('parts') or [{'reagent':e['reagent'],'n':e['n'],'energized':e.get('energized')}]
-            for i,pr in enumerate(prs):
-                r=pr['reagent']
-                if pr.get('energized') or (e.get('energized_first') and i==0): exp[r]=min(12,exp[r]+3)
-                exp[r]=max(1,exp[r]-pr['n'])
+            for pr in prs:
+                r = pr['reagent']
+                exp[r] = max(1, exp[r] - pr['n'])
     return {n:(exp[n],s['tracks'][n]) for n in exp if exp[n]!=s['tracks'][n]}
 
 # ---------------- Build tower ----------------

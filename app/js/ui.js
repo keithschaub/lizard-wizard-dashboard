@@ -1407,7 +1407,7 @@ export function convertSheet(g, reagent) {
     n = Math.min(n, held || 1);
     const base = c.value;
     const v = Math.min(12, base + (energize ? 3 : 0));
-    const endTrack = Math.max(1, v - n);
+    const endTrack = Math.max(1, base - n);
     val.textContent = n;
     gain.innerHTML = '';
     if (energize) {

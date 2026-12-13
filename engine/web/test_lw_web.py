@@ -388,7 +388,7 @@ m0 = P('Keith')['mana']
 r = call('act_convert', reagent='Toadstool', n=1, reagent2='Horn', n2=1, energize=True)
 check(r['ok'], 'adept + Energize on first type')
 check(P('Keith')['mana'] == m0 + v1 + h0, 'first type at track+Energize, second at base track')
-check(W.st()['tracks']['Toadstool'] == max(1, v1 - 1) and W.st()['tracks']['Horn'] == max(1, h0 - 1), 'Energize only bumped first track')
+check(W.st()['tracks']['Toadstool'] == max(1, t0 - 1) and W.st()['tracks']['Horn'] == max(1, h0 - 1), 'Energize raises sale price only; track drops from original value')
 parts = next(e for e in reversed(W.st()['meta']['log']) if e.get('act') == 'convert' and e.get('who') == 'Keith' and e.get('parts'))['parts']
 check(parts[0].get('energized') and not parts[1].get('energized'), 'energized flag only on first part')
 check(not A.audit_tracks(W.st()), 'track audit after Energize + Adept')
@@ -398,6 +398,65 @@ def m_no_adept(s):
 setup(m_no_adept)
 before = W.dump(); r = call('act_convert', reagent='Toadstool', n=1, reagent2='Horn', n2=1)
 check(not r['ok'] and W.dump() == before, f'2-type convert refused without Adept ({r.get("error")})')
+
+print('\n=== 11c. #176 Energize: +3 sale price only; track drops by tokens sold ===')
+REGS = ['Eye_of_Newt', 'Foxglove', 'Horn', 'Mandrake', 'Nightshade', 'Sulphur', 'Toadstool']
+def prep_energize(s, reagent, track, tok_n, *, adept=False):
+    sync_tracks(s)
+    k = A.P(s, 'Keith'); k['tok'] = [reagent] * tok_n; s['tracks'][reagent] = track; s['next'] = 'Keith'
+    add_spell(s, 'Keith', 'Energize', cast=True)
+    if adept: add_spell(s, 'Keith', 'Adept_Conversion', cast=True)
+def m176_reporter(s):
+    s['meta']['log'] = []; s['meta']['round'] = 15; s['tracks'] = {r: 1 for r in REGS}
+    s['reag_played'] = []; s['reag_discard'] = []
+    for _ in range(9):
+        s['meta']['log'].append({'r': 15, 'who': 'Keith', 'act': 'gather', 'card': 'Reagent_01', 'inc': ['Eye_of_Newt']})
+    s['tracks']['Eye_of_Newt'] = 10
+    k = A.P(s, 'Keith'); k['tok'] = ['Eye_of_Newt'] * 3; add_spell(s, 'Keith', 'Energize', cast=True); s['next'] = 'Keith'
+setup(m176_reporter)
+m0 = P('Keith')['mana']
+r = call('act_convert', reagent='Eye_of_Newt', n=3, energize=True)
+check(r['ok'], 'bug report: Eye x3 energized')
+check(P('Keith')['mana'] == m0 + 36 and W.st()['tracks']['Eye_of_Newt'] == 7, 'gain 36, track 10->7')
+lg = next(e for e in reversed(W.st()['meta']['log']) if e.get('act') == 'convert' and e.get('who') == 'Keith')
+check(lg.get('value') == 12 and lg.get('energized') and lg.get('gain') == 36, 'log value 12 energized')
+check(not A.audit_tracks(W.st()) and not A.audit(W.st()), 'audit_tracks clean (reporter case)')
+setup(lambda s: prep_energize(s, 'Foxglove', 5, 3))
+r = call('act_convert', reagent='Foxglove', n=3, energize=True)
+check(r['ok'] and W.st()['tracks']['Foxglove'] == 2, 'Foxglove 5 sell 3 energized -> 2')
+setup(lambda s: prep_energize(s, 'Eye_of_Newt', 10, 2))
+r = call('act_convert', reagent='Eye_of_Newt', n=2, energize=True)
+check(r['ok'] and W.st()['tracks']['Eye_of_Newt'] == 8, 'Eye 10 sell 2 energized -> 8')
+def m_plain_eye(s):
+    sync_tracks(s)
+    k = A.P(s, 'Keith'); k['tok'] = ['Eye_of_Newt'] * 3; s['tracks']['Eye_of_Newt'] = 10; s['next'] = 'Keith'
+setup(m_plain_eye)
+r = call('act_convert', reagent='Eye_of_Newt', n=3)
+check(r['ok'] and W.st()['tracks']['Eye_of_Newt'] == 7, 'non-energized: 10 sell 3 -> 7')
+setup(lambda s: (sync_tracks(s), A.P(s, 'Keith').__setitem__('tok', ['Horn'] * 2), s.__setitem__('next', 'Keith')))
+t0 = W.st()['tracks']['Horn']
+r = call('act_convert1', reagents=['Horn', 'Horn'])
+check(r['ok'] and W.st()['tracks']['Horn'] == t0, 'convert1 leaves tracks unchanged')
+for sell_n, expect in ((1, 5), (2, 4), (3, 3)):
+    def m_six(s, sn=sell_n):
+        sync_tracks(s); k = A.P(s, 'Keith'); k['tok'] = ['Horn'] * sn; s['tracks']['Horn'] = 6
+        s['next'] = 'Keith'; add_spell(s, 'Keith', 'Energize', cast=True)
+    setup(m_six)
+    r = call('act_convert', reagent='Horn', n=sell_n, energize=True)
+    check(r['ok'] and W.st()['tracks']['Horn'] == expect, f'track 6 sell {sell_n} energized -> {expect}')
+for reg in REGS:
+    def m_reg(s, rg=reg):
+        sync_tracks(s); k = A.P(s, 'Keith'); k['tok'] = [rg] * 3
+        s['tracks'][rg] = 6; s['next'] = 'Keith'; add_spell(s, 'Keith', 'Energize', cast=True)
+    setup(m_reg)
+    r = call('act_convert', reagent=reg, n=1, energize=True)
+    check(r['ok'] and W.st()['tracks'][reg] == 5, f'{reg} @6 sell 1 energized -> 5')
+def m_adept_en(s):
+    m_adept(s); add_spell(s, 'Keith', 'Energize', cast=True)
+setup(m_adept_en)
+t0, h0 = W.st()['tracks']['Toadstool'], W.st()['tracks']['Horn']
+r = call('act_convert', reagent='Toadstool', n=1, reagent2='Horn', n2=1, energize=True)
+check(r['ok'] and W.st()['tracks']['Toadstool'] == max(1, t0 - 1), 'adept+energize: first track from original')
 
 print('\n=== 12. Random full games from g8 through the glue: no crash, legal list always complete ===')
 bad = []; games = 0; rounds = []
