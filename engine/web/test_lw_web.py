@@ -414,6 +414,21 @@ def m176_reporter(s):
     s['tracks']['Eye_of_Newt'] = 10
     k = A.P(s, 'Keith'); k['tok'] = ['Eye_of_Newt'] * 3; add_spell(s, 'Keith', 'Energize', cast=True); s['next'] = 'Keith'
 setup(m176_reporter)
+import ai_policy as AI
+_v = AI.public_view(W.st(), 'Keith'); _p0 = AI.P(_v, 'Keith'); _tw0 = AI.holdings(_v, 'Keith', _p0['tok'])
+_ai_found = False
+for _wv, _score, _cat, _act, _why in AI.candidates(_v, 'Keith')[0]:
+    if _act.get('type') == 'convert' and _act.get('energize') and _act.get('reagent') == 'Eye_of_Newt':
+        _tb = _v['tracks']['Eye_of_Newt']; _n = _act['n']
+        _vt = AI._vclone(_v); _vt['tracks']['Eye_of_Newt'] = max(1, _tb - _n)
+        _gain = min(12, _tb + 3) * _n
+        _tok = [t for t in _p0['tok'] if t != 'Eye_of_Newt']
+        _expect = AI.holdings(_vt, 'Keith', _tok, _p0['mana'] + _gain) - _tw0
+        check(abs(_score - _expect) < 1e-3 and _vt['tracks']['Eye_of_Newt'] == 7,
+              'AI convert lookahead: track drops from original (10→7), not boosted')
+        _ai_found = True
+        break
+check(_ai_found, 'AI offers energized Eye convert in reporter state')
 m0 = P('Keith')['mana']
 r = call('act_convert', reagent='Eye_of_Newt', n=3, energize=True)
 check(r['ok'], 'bug report: Eye x3 energized')
@@ -421,6 +436,10 @@ check(P('Keith')['mana'] == m0 + 36 and W.st()['tracks']['Eye_of_Newt'] == 7, 'g
 lg = next(e for e in reversed(W.st()['meta']['log']) if e.get('act') == 'convert' and e.get('who') == 'Keith')
 check(lg.get('value') == 12 and lg.get('energized') and lg.get('gain') == 36, 'log value 12 energized')
 check(not A.audit_tracks(W.st()) and not A.audit(W.st()), 'audit_tracks clean (reporter case)')
+bad_log = json.loads(json.dumps(next(e for e in W.st()['meta']['log'] if e.get('act') == 'convert')))
+bad_log['track_after'] = 9
+check(bool(A.audit({'meta': {'log': [bad_log]}})), 'audit flags wrong energized track_after')
+check(lg.get('track_before') == 10, 'energized log records track_before')
 setup(lambda s: prep_energize(s, 'Foxglove', 5, 3))
 r = call('act_convert', reagent='Foxglove', n=3, energize=True)
 check(r['ok'] and W.st()['tracks']['Foxglove'] == 2, 'Foxglove 5 sell 3 energized -> 2')

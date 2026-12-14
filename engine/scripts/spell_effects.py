@@ -168,7 +168,7 @@ def energized_convert(s, name, reagent, count):
     for _ in range(count): p['tok'].remove(reagent)
     p['mana'] += gain; T[reagent] = max(1, tb - count)
     A.log(s, {'r': s['meta'].get('round'), 'who': name, 'act': 'convert', 'reagent': reagent, 'n': count,
-              'value': price, 'gain': gain, 'track_after': T[reagent], 'energized': True})
+              'track_before': tb, 'value': price, 'gain': gain, 'track_after': T[reagent], 'energized': True})
     return gain
 
 def transform_tokens(s, name, steps):
