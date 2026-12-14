@@ -1037,7 +1037,7 @@ def _candidates(v, me):
     for r in types:
         n = p['tok'].count(r); en = has_cast(p, 'Energize'); val_r = min(12, v['tracks'][r] + 3) if en else v['tracks'][r]
         gain = val_r * n; tok = [t for t in p['tok'] if t != r]
-        vt = _vclone(v); vt['tracks'][r] = max(1, val_r - n)
+        vt = _vclone(v); vt['tracks'][r] = max(1, v['tracks'][r] - n)
         act = {'type': 'convert', 'reagent': r, 'n': n, 'energize': en}
         xsteps = _transform_steps(p['tok'], r, n, use_xform)
         if xsteps: act['transforms'] = xsteps
@@ -1050,7 +1050,7 @@ def _candidates(v, me):
         v1 = min(12, v['tracks'][r1] + 3) if en_adept else v['tracks'][r1]
         gain = v1 * n1 + v['tracks'][r2] * n2
         tok = [t for t in p['tok'] if t not in (r1, r2)]
-        vt = _vclone(v); vt['tracks'][r1] = max(1, v1 - n1); vt['tracks'][r2] = max(1, vt['tracks'][r2] - n2)
+        vt = _vclone(v); vt['tracks'][r1] = max(1, v['tracks'][r1] - n1); vt['tracks'][r2] = max(1, vt['tracks'][r2] - n2)
         add(holdings(vt, me, tok, p['mana'] + gain) - tw0, 'convert', {'type': 'convert2', 'pairs': [(r1, n1), (r2, n2)], 'energize': en_adept},
             f"convert {n1} {r1}" + (" (Energize +3 first)" if en_adept else "") + f" and {n2} {r2} for {gain} mana (Adept Conversion)")
     # 3) Recruit (auction). Starter who loses acts again, so open only when I expect to win.

@@ -142,6 +142,27 @@ new = A.audit_tracks(s); print(f'  synthetic Horn: actual track {s["tracks"][r]}
 raw = 1 + 16 - 11
 check(r not in new and raw != s['tracks'][r], f'new audit OK where the old raw sum ({raw}) would flag a false violation (actual {s["tracks"][r]})')
 
+print('\n=== 5b. Energized convert: AI track preview uses original track ===')
+_g8 = os.path.join(R, 'game', 'g8_state.json')
+s = load(_g8 if os.path.exists(_g8) else G4); me = 'Keith'; p = A.P(s, me)
+p['tok'] = ['Eye_of_Newt'] * 3; s['tracks']['Eye_of_Newt'] = 10
+p['spells'] = [x for x in p.get('spells', []) if 'Energize' not in x.get('img', '')]
+p['spells'].append({'img': 'assets/Spell_Energize.jpg', 'cast': True})
+v = AI.public_view(s, me); p0 = AI.P(v, me); tw0 = AI.holdings(v, me, p0['tok'])
+found = False
+for _wv, score, _cat, act, _why in AI.candidates(v, me)[0]:
+    if act.get('type') != 'convert' or not act.get('energize') or act.get('reagent') != 'Eye_of_Newt':
+        continue
+    found = True
+    tb = v['tracks']['Eye_of_Newt']; n = act['n']; gain = min(12, tb + 3) * n
+    tok = [t for t in p0['tok'] if t != 'Eye_of_Newt']
+    vt = AI._vclone(v); vt['tracks']['Eye_of_Newt'] = max(1, tb - n)
+    expect = AI.holdings(vt, me, tok, p0['mana'] + gain) - tw0
+    check(abs(score - expect) < 1e-3, f'Energize convert score uses track {vt["tracks"]["Eye_of_Newt"]} (original−n), not boosted−n')
+    check(vt['tracks']['Eye_of_Newt'] == 7, 'Eye @10 sell 3 energized -> track 7 in AI lookahead')
+    break
+check(found, 'energized Eye convert candidate exists')
+
 # ------------------------------------------------------------------ 6. auction replay
 print('\n=== 6. Replay of logged g4 auctions: new limit vs actual ===')
 F = load(G4)['meta']['log']

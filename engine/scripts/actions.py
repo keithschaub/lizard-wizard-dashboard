@@ -26,18 +26,17 @@ def convert_adept(s,name,parts,energize_first=False):
     if ra==rb: raise ValueError('Adept Conversion requires two different reagent types')
     if na<1 or nb<1: raise ValueError('sell at least 1 of each type')
     if p['tok'].count(ra)<na or p['tok'].count(rb)<nb: raise ValueError(f'{name} lacks tokens for this sale')
-    if energize_first:
-        if not _hc(p,'Energize'): raise ValueError('Energize is not cast')
-        T[ra]=min(12,T[ra]+3)
+    if energize_first and not _hc(p,'Energize'): raise ValueError('Energize is not cast')
     out_parts=[]
     total=0
     for i,(r,n) in enumerate(((ra,na),(rb,nb))):
-        val=T[r]
-        gain=val*n
+        tb = T[r]
+        val = min(12, tb + 3) if energize_first and i == 0 else tb
+        gain = val * n
         for _ in range(n): p['tok'].remove(r)
-        p['mana']+=gain; T[r]=max(1,val-n)
+        p['mana'] += gain; T[r] = max(1, tb - n)
         pr={'reagent':r,'n':n,'value':val,'gain':gain,'track_after':T[r]}
-        if energize_first and i==0: pr['energized']=True
+        if energize_first and i==0: pr['track_before']=tb; pr['energized']=True
         out_parts.append(pr); total+=gain
     ent={'r':s['meta'].get('round'),'who':name,'act':'convert','parts':out_parts,'gain':total,'adept':True}
     if energize_first: ent['energized_first']=True
@@ -61,15 +60,38 @@ def convert1(s,name,reagents):
         p['tok'].remove(r)
     p['mana']+=len(reagents);log(s,{'r':s['meta'].get('round'),'who':name,'act':'convert1','reagents':reagents,'gain':len(reagents)})
     return len(reagents)
+def _energized_convert_tb(value, n, track_after):
+    """Track before sale for an energized convert log row (value = min(12, track_before+3), track_after = max(1, tb-n))."""
+    ta = track_after if track_after is not None else 1
+    for tb in range(1, 13):
+        if min(12, tb + 3) == value and max(1, tb - n) == ta:
+            return tb
+    return None
+def _audit_energized_part(pr, bad, e):
+    tb = pr.get('track_before')
+    if tb is None:
+        tb = _energized_convert_tb(pr['value'], pr['n'], pr.get('track_after'))
+    if tb is None or pr.get('gain') != min(12, tb + 3) * pr['n']:
+        bad.append(e)
+        return True
+    if pr.get('track_after') != max(1, tb - pr['n']):
+        bad.append(e)
+        return True
+    return False
 def audit(s):
     """Check every logged convert obeyed the rules. Returns list of problems."""
     bad=[]
     for e in s['meta'].get('log',[]):
         if e.get('act')!='convert': continue
         if e.get('parts'):
-            for pr in e['parts']:
-                if pr.get('track_after')!=max(1,pr['value']-pr['n']): bad.append(e); break
-        elif e.get('track_after')!=max(1,e['value']-e['n']): bad.append(e)
+            for i, pr in enumerate(e['parts']):
+                if pr.get('energized') or (e.get('energized_first') and i == 0):
+                    if _audit_energized_part(pr, bad, e): break
+                    continue
+                if pr.get('track_after') != max(1, pr['value'] - pr['n']): bad.append(e); break
+        elif e.get('energized'):
+            if _audit_energized_part(e, bad, e): pass
+        elif e.get('track_after') != max(1, e['value'] - e['n']): bad.append(e)
     return bad
 if __name__=='__main__':
     f,cmd,name=sys.argv[1],sys.argv[2],sys.argv[3];s=json.load(open(f))
@@ -173,7 +195,7 @@ def audit_tracks(s):
     """Recompute every reagent track from scratch and report mismatches {reagent: (expected, actual)}.
     Rebuild applies the rules step by step in log order: start 1; reagent cards discarded before the log began are
     applied first; then each logged gather raises its 'Increase Value' icons by 1 (cap 12) and each logged convert
-    (Energize: +3, cap 12, first) lowers the track by n (floor 1). Fixed Nov 2 2026: the old version summed raw and
+    lowers the track by n sold (floor 1); Energize raises sale price only, not the drop. Fixed Nov 2 2026: the old version summed raw and
     ignored the 12 cap / 1 floor between events, raising false RULE VIOLATION alerts."""
     R,_=_cards();import os;from collections import Counter as _C
     exp={n:1 for n in s['tracks']}
@@ -189,10 +211,9 @@ def audit_tracks(s):
             for n in (e.get('inc') if e.get('inc') is not None else [norm(x) for x in R[e['card']]['increase_icons_in_print_order']]): up(norm(n))
         elif e.get('act')=='convert':
             prs=e.get('parts') or [{'reagent':e['reagent'],'n':e['n'],'energized':e.get('energized')}]
-            for i,pr in enumerate(prs):
-                r=pr['reagent']
-                if pr.get('energized') or (e.get('energized_first') and i==0): exp[r]=min(12,exp[r]+3)
-                exp[r]=max(1,exp[r]-pr['n'])
+            for pr in prs:
+                r = pr['reagent']
+                exp[r] = max(1, exp[r] - pr['n'])
     return {n:(exp[n],s['tracks'][n]) for n in exp if exp[n]!=s['tracks'][n]}
 
 # ---------------- Build tower ----------------

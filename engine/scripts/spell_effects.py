@@ -157,10 +157,19 @@ def swapo(s, caster, target, mine, theirs, kind):
     a = A.P(s, caster); t = A.P(s, target); a[kind].remove(mine); t[kind].remove(theirs); a[kind].append(theirs); t[kind].append(mine)
     A.log(s, {'r': s['meta'].get('round'), 'who': caster, 'act': 'swapo', 'target': target, 'gave': mine.split('/')[-1], 'got': theirs.split('/')[-1]}); return True
 def energized_convert(s, name, reagent, count):
-    """Energize (Druidry ongoing): 'Increase the mana value of a Reagent by 3 before converting' (track +3, cap 12, then sell)."""
-    s['tracks'][reagent] = min(12, s['tracks'][reagent] + 3)
-    out = A.convert(s, name, reagent, count); s['meta']['log'][-1]['energized'] = True   # lets audit_tracks replay the +3
-    return out
+    """Energize (Druidry ongoing): sale price +3 (cap 12) for this convert only; track still drops by count sold."""
+    reagent = A.norm(reagent)
+    p = A.P(s, name); T = s['tracks']; count = int(count)
+    if count < 1 or p['tok'].count(reagent) < count:
+        raise ValueError(f'{name} has {p["tok"].count(reagent)} {reagent}, cannot sell {count}')
+    tb = T[reagent]
+    price = min(12, tb + 3)
+    gain = price * count
+    for _ in range(count): p['tok'].remove(reagent)
+    p['mana'] += gain; T[reagent] = max(1, tb - count)
+    A.log(s, {'r': s['meta'].get('round'), 'who': name, 'act': 'convert', 'reagent': reagent, 'n': count,
+              'track_before': tb, 'value': price, 'gain': gain, 'track_after': T[reagent], 'energized': True})
+    return gain
 
 def transform_tokens(s, name, steps):
     """Transform (Alchemy ongoing): before converting, turn any 2 held tokens into 1 token of another type (2:1)."""
