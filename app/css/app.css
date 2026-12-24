@@ -1362,3 +1362,175 @@ body.peek-open .banner .bprog { animation-play-state: paused; }
 .pt-row.wrap { flex-wrap: wrap; }
 .pk-go:disabled { opacity: .45; }
 .menu-version { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+
+/* Time Shift deck picker (#178) */
+.overlay.time-shift-effect {
+  background: radial-gradient(120% 70% at 50% 20%, rgba(10, 14, 40, .96), rgba(3, 5, 14, .99));
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  padding: calc(56px + var(--safe-t)) 14px 12px;
+  gap: 10px;
+  justify-content: flex-start;
+  align-items: center;
+}
+.ts-head {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  padding: 0 2px;
+}
+.ts-head > img {
+  width: 58px;
+  border-radius: 6px;
+  box-shadow: 0 6px 20px rgba(0, 0, 0, .7);
+  flex: none;
+  cursor: pointer;
+}
+.ts-head-text { min-width: 0; flex: 1; }
+.ts-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--display);
+  font-kerning: none;
+  font-weight: 700;
+  font-size: clamp(14px, 3.95vw, 17px);
+  color: var(--gold-hi);
+  white-space: nowrap;
+}
+.ts-title img { width: 22px; height: 22px; flex: none; }
+.ts-eff { color: #c3cbea; font-size: 14.5px; line-height: 1.25; margin-top: 3px; }
+.ts-list {
+  width: 100%;
+  max-width: 460px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.ts-row {
+  position: relative;
+  display: flex;
+  align-items: stretch;
+  gap: 12px;
+  padding: 9px 10px;
+  border-radius: 16px;
+  border: 1px solid rgba(214, 180, 90, .42);
+  background: linear-gradient(180deg, rgba(20, 27, 62, .94), rgba(11, 16, 40, .94));
+  box-shadow: 0 8px 22px rgba(0, 0, 0, .45), inset 0 1px 0 rgba(255, 255, 255, .05);
+}
+.ts-deck {
+  position: relative;
+  flex: none;
+  width: 62px;
+  min-height: 112px;
+  border-radius: 7px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, #1c2a66 0%, #101a48 100%);
+  border: 1px solid rgba(214, 180, 90, .7);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .6), inset 0 0 0 3px #14205a, inset 0 0 0 4.2px rgba(214, 180, 90, .8);
+}
+.ts-deck.spells {
+  background: linear-gradient(135deg, #42205e, #26113b);
+  box-shadow: 0 4px 10px rgba(0, 0, 0, .6), inset 0 0 0 3px #2c1640, inset 0 0 0 4.2px rgba(214, 180, 90, .8);
+}
+.ts-deck .mono {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  border: 1.5px solid var(--gold);
+  display: grid;
+  place-items: center;
+  font-family: var(--display);
+  font-kerning: none;
+  font-weight: 700;
+  color: var(--gold-hi);
+  font-size: 11px;
+}
+.ts-deck .n {
+  font-weight: 700;
+  font-size: 22px;
+  line-height: 1;
+  color: #fff;
+  margin-top: 5px;
+  font-variant-numeric: tabular-nums;
+}
+.ts-deck .l { font-size: 11px; color: #dfe5ff; margin-top: 1px; }
+.ts-main {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 6px;
+}
+.ts-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 34px;
+}
+.ts-name {
+  font-family: 'Cinzel', Georgia, serif;
+  font-weight: 700;
+  font-size: 19px;
+  color: var(--gold-hi);
+  letter-spacing: .3px;
+}
+.ts-go {
+  flex: none;
+  height: 34px;
+  padding: 0 14px;
+  border-radius: 17px;
+  border: 1px solid rgba(242, 217, 142, .85);
+  background: linear-gradient(180deg, #e9cc7a, #c39f45);
+  color: #1b1405;
+  font-weight: 700;
+  font-size: 15px;
+  box-shadow: 0 3px 10px rgba(0, 0, 0, .45);
+  white-space: nowrap;
+}
+.ts-go:active { transform: scale(.96); }
+.ts-faces {
+  display: flex;
+  align-items: flex-end;
+  gap: clamp(5px, 1.6vw, 7px);
+  justify-content: flex-start;
+  min-height: clamp(66px, 17.8vw, 76px);
+}
+.ts-fl {
+  align-self: center;
+  font-size: 12.5px;
+  color: #aeb8dc;
+  letter-spacing: .3px;
+  margin-right: 2px;
+  flex: none;
+  white-space: nowrap;
+}
+.ts-face-btn {
+  padding: 0;
+  border: 0;
+  background: none;
+  border-radius: 5px;
+  flex: none;
+  line-height: 0;
+}
+.ts-face-btn img {
+  height: clamp(66px, 17.8vw, 76px);
+  width: auto;
+  border-radius: 5px;
+  box-shadow: 0 3px 9px rgba(0, 0, 0, .65);
+  display: block;
+}
+.ts-face-btn:active { transform: scale(.96); }
+.ts-none {
+  align-self: center;
+  font-size: 13px;
+  color: var(--muted);
+  font-style: italic;
+}

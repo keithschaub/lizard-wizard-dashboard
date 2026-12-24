@@ -152,6 +152,12 @@ export function cardInfo(g, key) {
     text ? h('div', { class: 'ci-text', 'data-testid': 'card-text' }, text) : null);
 }
 
+const TIME_SHIFT_DECKS = {
+  wizards: { label: 'Wizards', deckKey: 'wiz_deck', faceKey: 'wiz_face', cls: '' },
+  towers: { label: 'Towers', deckKey: 'tower_deck', faceKey: 'tower_face', cls: '' },
+  familiars: { label: 'Familiars', deckKey: 'fam_deck', faceKey: 'fam_face', cls: '' },
+  spells: { label: 'Spells', deckKey: 'spell_deck', faceKey: 'spell_face', cls: 'spells' },
+};
 const TIME_SHIFT_DECK_LABEL = { wizards: 'Wizards', towers: 'Towers', familiars: 'Familiars', spells: 'Spells' };
 
 // Shared horizontal carousel gesture. Pointer Events are primary on iOS; the
@@ -1615,7 +1621,49 @@ export async function effectChooser(g) {
     appendNodes(grid, ...opts.map((o) => h('button', { class: 'chip', 'data-testid': `school-${o.school}`, onclick: pick(o) },
       h('img', { src: schoolIcon(o.school), alt: '' }), o.school, logValueChip({ kind: 'gold', value: o.gold }))));
   } else if (kind === 'time_shift') {
-    appendNodes(grid, ...opts.map((o) => h('button', { class: 'chip', 'data-testid': `deck-${o.deck}`, onclick: pick(o) }, `${nice(o.deck)} · remove ${o.n}`)));
+    ov.el.querySelector('.chooser-head')?.remove();
+    ov.el.classList.add('time-shift-effect');
+    const school = info.school || 'Enchantment';
+    appendNodes(ov.el,
+      h('div', { class: 'ts-head', 'data-testid': 'time-shift-head' },
+        h('img', { src: art(k), alt: info.display || k, onclick: () => expandCard(g, k) }),
+        h('div', { class: 'ts-head-text' },
+          h('div', { class: 'ts-title' },
+            info.display || 'Time Shift (Enchantment)',
+            h('img', { src: `art/icons/schools_ui/school_${school}.png`, alt: school })),
+          h('div', { class: 'ts-eff' }, info.effect || 'Remove (out of play) the top 5 cards of any deck'))));
+    grid.className = 'ts-list';
+    const board = g.v.board || {};
+    appendNodes(grid, ...opts.map((o) => {
+      const meta = TIME_SHIFT_DECKS[o.deck] || { label: nice(o.deck), deckKey: '', faceKey: '', cls: '' };
+      const left = meta.deckKey && board[meta.deckKey] !== undefined ? board[meta.deckKey] : o.n;
+      const rawFace = meta.faceKey ? board[meta.faceKey] : null;
+      const faces = (Array.isArray(rawFace) ? rawFace : [rawFace]).filter(Boolean);
+      const faceNodes = faces.length
+        ? faces.map((fk, idx) => h('button', {
+            type: 'button',
+            class: 'ts-face-btn',
+            'data-testid': `ts-face-${o.deck}-${idx}`,
+            'aria-label': `Inspect ${g.cards[fk]?.display || nice(fk)}`,
+            onclick: (e) => {
+              e.stopPropagation();
+              expandCard(g, fk, { group: faces, groupIndex: idx });
+            },
+          }, h('img', { src: art(fk), alt: g.cards[fk]?.display || nice(fk) })))
+        : [h('span', { class: 'ts-none', 'data-testid': `ts-face-${o.deck}-empty` }, 'None')];
+      return h('div', { class: 'ts-row', 'data-testid': `ts-row-${o.deck}` },
+        h('div', { class: `ts-deck ${meta.cls}`.trim(), 'data-testid': `ts-deck-${o.deck}` },
+          h('div', { class: 'mono' }, 'LW'),
+          h('div', { class: 'n', 'data-testid': `deck-${o.deck}-left` }, String(left)),
+          h('div', { class: 'l' }, 'left')),
+        h('div', { class: 'ts-main' },
+          h('div', { class: 'ts-top' },
+            h('div', { class: 'ts-name' }, meta.label),
+            h('button', { type: 'button', class: 'ts-go', 'data-testid': `deck-${o.deck}`, onclick: pick(o) }, `Remove ${o.n}`)),
+          h('div', { class: 'ts-faces', 'data-testid': `ts-faces-${o.deck}` },
+            h('span', { class: 'ts-fl' }, 'Face up'),
+            ...faceNodes)));
+    }));
   } else if (kind === 'scry') {
     appendNodes(grid, ...opts.map((o) => h('button', { class: 'opt-card wide', 'data-testid': `scry-${o.card}`, onclick: pick(o) }, h('img', { src: art(o.card), alt: o.card }), h('span', { class: 'oc-text' }, g.cards[o.card]?.display || o.card))));
   } else if (kind === 'swapo') {
